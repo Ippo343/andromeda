@@ -392,6 +392,7 @@ def _write_ota_manifest(site_dir: Path, ota_manifest: Path, tag: str, channel: s
             # declare its partition layout cannot be published for OTA.
             "partitionLayoutVersion": _positive_int(row.get("partitionLayoutVersion"),
                                                     f"{token}.partitionLayoutVersion"),
+            "minSourceVersionCode": int(row.get("minSourceVersionCode") or 0),
             "bytes": got_bytes,
             "md5": got_md5,
             "path": rel,
