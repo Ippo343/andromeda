@@ -2,7 +2,7 @@
 // mirroring model-select.js/installer.js; the DOM-free logic it calls (console-logic.js) is
 // what's tested. A last-resort recovery path: reads the boot/live log a device already
 // prints over USB, and offers Reboot / Network info as one-click sends of commands the
-// firmware already accepts (see main.cpp's processSerialCommands(), which is exactly what
+// firmware already accepts (see include/serial-command-dispatch.h, which is exactly what
 // model-select.js already uses for "set model").
 //
 // Deliberately independent of model-select.js's own port session (that one is scoped to

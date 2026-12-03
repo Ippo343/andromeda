@@ -42,7 +42,7 @@ function parseDeviceJsonLine(line) {
 
 // Parses one line of device output looking for the unsolicited
 // {"type":"wifi_result","ok":...,"reason":"..."} line the device emits once the async
-// connect-and-persist probe resolves (~10s after the immediate ack) - see comms.cpp's
+// connect-and-persist probe resolves (~10s after the immediate ack) - see comms-persist.cpp's
 // saveWorkerTask / Comms::startCredentialTest. Returns null for a line that isn't one -
 // including the immediate {"type":"ack","cmd":"wifi_credentials",...} ack for the verb
 // itself (see parseWifiCredentialsAck below for that one), or a plain ArduinoLog line.

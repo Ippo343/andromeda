@@ -22,7 +22,7 @@ function buildModelCommand(modelId) {
     return `{"type":"model","id":${modelId}}\n`;
 }
 
-// Mirrors the REBOOT command comms.cpp's WS handler already accepts - sent
+// Mirrors the REBOOT command comms-ws.cpp's WS handler already accepts - sent
 // after the MODEL command, since CommandType::MODEL does not itself reboot
 // (see mission-control.cpp).
 function buildRebootCommand() {

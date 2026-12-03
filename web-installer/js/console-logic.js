@@ -3,7 +3,8 @@
 // way model-select-logic.js is; console.js does the DOM/Web Serial wiring and stays
 // untested, mirroring model-select.js.
 
-// The exact newline-terminated JSON line main.cpp's processSerialCommands() recognizes
+// The exact newline-terminated JSON line SerialCommandDispatch::dispatch() recognizes
+// (include/serial-command-dispatch.h; main.cpp's processSerialCommands() is the reader)
 // (handled before WsCommandParser::parse(), since it's a serial-only diagnostic - see that
 // function's comment).
 function buildNetInfoCommand() {
