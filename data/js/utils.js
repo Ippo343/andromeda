@@ -1,6 +1,8 @@
 // Shared utility functions
 
 // Generate random HSL color
+import { rgbToHistogramWidths } from './controls-logic.js';
+
 function randomHSL() {
     const hue = Math.floor(Math.random() * 360);
     const sat = 100;
@@ -28,6 +30,11 @@ function randomGradientStops() {
 // random palette; pass one from randomGradientStops() to match another gradient.
 function randomGradient(direction = 'to bottom right', stops = randomGradientStops()) {
     return `repeating-linear-gradient(${direction}, ${stops})`;
+}
+
+// Repaint --grad (the logo palette) with a fresh random gradient; on <html> unless given a target.
+function paintGradient(el = document.documentElement) {
+    el.style.setProperty('--grad', randomGradient());
 }
 
 // Escape HTML to prevent XSS
@@ -123,3 +130,5 @@ function applyRgbPreview(ids, r, g, b) {
         if (el) el.style.width = `${width}%`;
     }
 }
+
+export { applyRgbPreview, copyText, escapeHtml, fetchWithTimeout, lowFxEnabled, paintGradient, randomGradient, randomGradientStops, setRebootIndicator };

@@ -24,9 +24,8 @@ when available. Each choice has its own manifest and same-origin flash parts.
 
 - `esp-web-tools` is loaded at an **exact pinned version**, never `@latest` —
   an upstream change would silently alter how strangers flash boards.
-  `test/test_native_suite/test_web_installer.cpp` guards the pin.
 - `build-scripts/assemble_site.py` assembles the deployable site: this tree +
-  the released boot parts + `css/common.css` / `js/utils.js` copied out of
+  the released boot parts + `css/common.css` copied out of
   `data/` (so the installer matches the on-device UI).
 - `tools/release-local.ps1` syncs these sources into the release repo
   (`Ippo343/andromeda`) as part of a publish; that repo's `pages.yml` runs
@@ -37,4 +36,4 @@ when available. Each choice has its own manifest and same-origin flash parts.
   `web-installer-assemble` job when the Linux toolchain canary is dispatched —
   no release needed, and nothing depends on CI having run.
 
-Full chain: [`../docs/release-pipeline.md`](../docs/release-pipeline.md).
+Full chain: [`../docs/subsystems/ota.md`](../docs/subsystems/ota.md).

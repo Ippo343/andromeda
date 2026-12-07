@@ -68,8 +68,7 @@ _BOARD_LABELS = {
 # OTA_BOARD_VARIANT). Duplicated from build-scripts/board_meta.py on purpose:
 # only assemble_site.py and check_site.py are synced into the release repo
 # (tools/release-local.ps1), and importing board_meta there would need a third
-# file on that sync list. test_web_installer.cpp pins the tokens against
-# board-variant.h.
+# file on that sync list.
 _OTA_BOARD_TOKENS = {env: f"{env}_v2" for env in BOARDS}
 
 # ESP-IDF partition-table binary: 32-byte little-endian rows, magic 0x50AA,
@@ -222,7 +221,7 @@ def _validate(parts_dir: Path, manifests: dict):
 
 def _copy_shared_ui_assets(site_dir: Path):
     """Reuse the real on-device UI assets (data/) so the installer matches
-    its look - see data/index.html / data/css/common.css / data/js/utils.js.
+    its look - see data/index.html / data/css/common.css.
     The installer copies assets out of data/. build_ui.cjs budgets the firmware
     document independently."""
     data_dir = _REPO_ROOT / "data"
@@ -244,11 +243,6 @@ def _copy_shared_ui_assets(site_dir: Path):
                   "matches what this strip expects - update the regex")
     common_css = _CINZEL_FONT_FACE_RE.sub("", common_css)
     (site_dir / "css" / "common.css").write_text(common_css, encoding="utf-8")
-
-    utils_js = (data_dir / "js" / "utils.js").read_text(encoding="utf-8")
-    if "randomGradient" not in utils_js:
-        sys.exit("assemble_site: data/js/utils.js no longer defines randomGradient()")
-    shutil.copyfile(data_dir / "js" / "utils.js", site_dir / "js" / "utils.js")
 
 
 def _copy_installer_source(site_dir: Path):

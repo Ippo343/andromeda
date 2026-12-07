@@ -4,10 +4,17 @@
 // slots and all - see index.html's unsupported/not-allowed slots.
 
 (function () {
-    // Same animated-gradient logo as the on-device pages - see
-    // data/js/controls.js's initControlsPage(). utils.js (copied in by
-    // assemble_site.py) defines randomGradient(); without setting --grad,
+    // Same random-gradient logo as the on-device pages (data/js/utils.js randomGradient(), kept
+    // as its own few lines so the installer needs no copy of the SPA's modules). Without --grad,
     // .logo's background-clip: text has nothing to clip and renders invisible.
+    function randomGradient() {
+        const colors = Array.from({ length: 3 + Math.floor(Math.random() * 4) },
+            () => `hsl(${Math.floor(Math.random() * 360)}, 100%, 50%)`);
+        colors.push(colors[0]);
+        const step = 50 / (colors.length - 1);
+        const stops = colors.map((c, i) => `${c} ${(i * step).toFixed(1)}%`).join(', ');
+        return `repeating-linear-gradient(to bottom right, ${stops})`;
+    }
     document.getElementById('logo').style.setProperty('--grad', randomGradient());
 
     // Renders formatPartsTable()'s rows into #parts as one <section> per board,
@@ -51,7 +58,7 @@
             // landing in a real release must not turn into script execution
             // on this public page. textContent/setAttribute never parse
             // their input as markup, so this is safe regardless of what the
-            // tag contains. See test_web_installer.cpp's XSS guard.
+            // tag contains.
             versionEl.textContent = '';
             versionEl.append('Installing ');
             const tagEl = document.createElement('strong');
