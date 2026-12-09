@@ -37,11 +37,12 @@ function paintGradient(el = document.documentElement) {
     el.style.setProperty('--grad', randomGradient());
 }
 
-// Escape HTML to prevent XSS
+// Escape HTML to prevent XSS. innerHTML has already escaped &, < and >; the
+// quotes matter when the result lands in an attribute value, not just text.
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // True when this page is on the cheap style: no accelerated compositing, or the
