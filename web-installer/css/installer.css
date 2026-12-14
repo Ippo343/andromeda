@@ -47,6 +47,24 @@ esp-web-install-button [slot="activate"] .icon {
     color: #64b5f6;
 }
 
+.channel-select {
+    margin-bottom: 1rem;
+    text-align: center;
+}
+
+.channel-select label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+}
+
+.channel-select input {
+    accent-color: #4CAF50;
+}
+
 .parts {
     font-size: 0.85rem;
     color: rgba(255, 255, 255, 0.7);

@@ -4,13 +4,16 @@ The source for `https://ippo343.github.io/andromeda/` — flashes a board over
 Web Serial (desktop Chrome / Edge / Opera) with no toolchain, using
 [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Always serves the
 newest **stable** release by default, with a link to the previous stable release
-when available. Each choice has its own manifest and same-origin flash parts.
+when available. When the site carries a `dev/` slot (a pre-release has been
+published), a checkbox on the page switches the install button to the newest
+**pre-release** instead. Each choice has its own manifest and same-origin flash
+parts.
 
 ## Layout — same logic/wiring split as `data/`
 
 | wiring (`*.js`, untested) | logic (`*-logic.js`, unit-tested) | purpose |
 |---|---|---|
-| `installer.js` | `installer-logic.js` | fetch `version.json`, render the page, run ESP Web Tools |
+| `installer.js` | `installer-logic.js` | fetch `version.json` (and `dev/version.json` for the pre-release toggle), render the page, run ESP Web Tools |
 | `model-select.js` | `model-select-logic.js` | post-flash "set model" step — sends a `MODEL` command over the same serial link right after flashing (#105/#187) |
 | `console.js` | `console-logic.js` | recovery console drawer — read back a device's `.local` addresses over USB when nothing else worked (#135) |
 | `serial.js` | — | shared Web Serial helpers for the two post-flash steps |

@@ -27,6 +27,14 @@
         <h1 class="logo" id="logo">A</h1>
 
         <p class="version-line" id="version">Loading release info&hellip;</p>
+        <!-- dev/ is only deployed once a pre-release exists, so installer.js
+             keeps this hidden until dev/version.json answers. -->
+        <section class="channel-select" id="channel-select" hidden>
+            <label for="install-dev">
+                <input type="checkbox" id="install-dev">
+                Install the latest development build (pre-release)
+            </label>
+        </section>
         <p class="version-line" id="alternative-release" hidden></p>
 
         <!-- Lab pre-flash (#105/#187): required, and placed above the install
