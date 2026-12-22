@@ -179,7 +179,7 @@
             // instant port.open() resolves races that reset and can be
             // lost entirely - during the ROM bootloader's ownership of the
             // UART, or before Serial.begin() (main.cpp's
-            // initSerialAndFilesystem(), first thing in setup()) has even
+            // initSerialAndLoggers(), first thing in setup()) has even
             // run - with no way to know it happened. Retrying periodically
             // means some write eventually lands after Serial.begin() and
             // loop() are both up and draining the UART (main.cpp), well
