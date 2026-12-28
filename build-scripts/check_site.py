@@ -17,6 +17,7 @@ site back and fails loudly if:
   - manifest.json doesn't describe exactly the 3 expected chip families
   - version.json doesn't describe the same 3 boards
   - any part path either manifest references is missing or empty on disk
+  - a designer/ file is missing or empty, or the definition logic is not the real one
   - with --require-ota: ota.json is missing, names another tag/channel, or its
     size/md5 disagree with the bytes on disk
 """
@@ -30,6 +31,7 @@ from pathlib import Path
 EXPECTED_CHIP_FAMILIES = {"ESP32", "ESP32-S3", "ESP32-C3"}
 EXPECTED_BOARDS = {"esp32_wroom", "esp32_s3_zero", "esp32_c3_zero"}
 EXPECTED_OTA_BOARDS = {f"{board}_v2" for board in EXPECTED_BOARDS}
+DESIGNER_FILES = ("index.html", "designer.css", "designer.js", "designer-logic.js", "custom-lamp-logic.js")
 
 
 def _fail(msg: str):
@@ -95,6 +97,15 @@ def _check_ota(site: Path, version: dict, require: bool, channel: str):
                 _fail(f"{path}: {token}.{field} is {value!r}")
 
 
+def _check_designer(site: Path):
+    for name in DESIGNER_FILES:
+        f = site / "designer" / name
+        if not f.is_file() or f.stat().st_size == 0:
+            _fail(f"{f} is missing or empty")
+    if "../data/js/" in (site / "designer" / "custom-lamp-logic.js").read_text(encoding="utf-8"):
+        _fail("designer/custom-lamp-logic.js is still the source tree's re-export")
+
+
 def check_site(site: Path, require_ota: bool = False, ota_channel: str = "stable"):
     manifest = _load(site, "manifest.json")
     version = _load(site, "version.json")
@@ -130,6 +141,7 @@ def check_site(site: Path, require_ota: bool = False, ota_channel: str = "stable
         _fail("version.json chipFamily set disagrees with manifest.json")
 
     _check_ota(site, version, require_ota, ota_channel)
+    _check_designer(site)
 
     alternative = version.get("alternativeRelease")
     if alternative:

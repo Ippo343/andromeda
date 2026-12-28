@@ -253,6 +253,16 @@ def _copy_installer_source(site_dir: Path):
         shutil.copyfile(js_file, site_dir / "js" / js_file.name)
 
 
+def _copy_designer(site_dir: Path):
+    """The lamp designer (#1144), served at <site>/designer/ and embedded by the lamp's page. Its
+    definition logic is the page's own file, over the source tree's re-export of it."""
+    dest = site_dir / "designer"
+    dest.mkdir(parents=True, exist_ok=True)
+    for source in (_REPO_ROOT / "web-installer" / "designer").glob("*.*"):
+        shutil.copyfile(source, dest / source.name)
+    shutil.copyfile(_REPO_ROOT / "data" / "js" / "custom-lamp-logic.js", dest / "custom-lamp-logic.js")
+
+
 def _copy_board_parts(parts_dir: Path, site_dir: Path):
     for env in BOARDS:
         dest = site_dir / env
@@ -409,6 +419,7 @@ def assemble(parts_dir: Path, out: Path, tag: str, repo: str, alternative=None,
     _copy_board_parts(parts_dir, out)
     _copy_shared_ui_assets(out)
     _copy_installer_source(out)
+    _copy_designer(out)
     _write_manifest(out, manifests, tag)
     _write_version_info(out, manifests, tag, repo, alternative)
     if ota_manifest is not None:
