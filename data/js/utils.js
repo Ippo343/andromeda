@@ -132,4 +132,7 @@ function applyRgbPreview(ids, r, g, b) {
     }
 }
 
-export { applyRgbPreview, copyText, escapeHtml, fetchWithTimeout, lowFxEnabled, paintGradient, randomGradient, randomGradientStops, setRebootIndicator };
+// Whether the page comes from the lamp's own access point, so it has no internet.
+const onAccessPoint = () => window.location.hostname.includes('192.168.4.');
+
+export { applyRgbPreview, copyText, escapeHtml, fetchWithTimeout, lowFxEnabled, onAccessPoint, paintGradient, randomGradient, randomGradientStops, setRebootIndicator };
