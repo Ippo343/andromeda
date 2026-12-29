@@ -1,7 +1,9 @@
 // The lamp designer's model (#1144), DOM-free. A document is strips plus shapes in wiring order; the
 // firmware's segments are generated from it (docs/subsystems/geometry.md). Coordinates are mm, y up.
 
-import { expand, readSegment, sizeOf, validate } from './custom-lamp-logic.js';
+import {
+    COLORS, TYPES, expand, groupOf, readSegment, setOrOmit, sizeOf, validate,
+} from './custom-lamp-logic.js';
 
 // Pins mirror Pinout::boardCanBindStripPin(); test_designer_fixtures.cpp holds them to it.
 const BOARDS = {
@@ -11,18 +13,20 @@ const BOARDS = {
         label: 'ESP32-WROOM', pins: [2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 26, 32, 33], maxLeds: 1000,
     },
 };
-for (const [name, board] of Object.entries(BOARDS)) Object.assign(board, { name, maxStrips: 8, maxBytes: 4096 });
+for (const [name, board] of Object.entries(BOARDS)) {
+    Object.assign(board, { name, maxStrips: 8, maxBytes: 4096, types: TYPES });
+}
 
-const COLORS = ['#8fcbff', '#ffb65c', '#d5a6ff', '#7ee07e', '#ff8fc8', '#ffe066', '#5fe0d0', '#ff8a80'];
 const NAMES = { line: 'Straight run', arc: 'Ring or arc', rect: 'Rectangle', matrix: 'Matrix' };
 const DEFAULTS = {
     line: { n: 13 }, arc: { a: 360, n: 30 }, rect: { nx: 14, ny: 10 }, matrix: { c: 8, q: 8, g: 17 },
 };
 // Per kind: the numbers a hint stores after x, y, turn, density and reversed.
+// Density `d` is pixels per metre; the field shows the reel's LEDs per metre, `d * group`.
 const PARAMS = { line: ['n'], arc: ['n', 'a'], rect: ['nx', 'ny'], matrix: ['c', 'q', 'g'] };
 const CODES = { line: 'l', arc: 'a', rect: 'r', matrix: 'm' };
 const RANGES = {
-    x: [-5000, 5000], y: [-5000, 5000], r: [-360, 360], d: [1, 1000], g: [1, 1000], a: [1, 360],
+    x: [-5000, 5000], y: [-5000, 5000], r: [-360, 360], d: [0.01, 1000], g: [1, 1000], a: [1, 360],
     n: [1, 2000], nx: [1, 2000], ny: [1, 2000], c: [1, 2000], q: [1, 2000],
 };
 const MAX_SHAPE_LEDS = 2000;
@@ -92,7 +96,7 @@ function segsOf(o) {
 const tidy = (d) => (Math.abs(d - Math.round(d)) < d / 200 ? Math.round(d) : fix(d));
 
 // A lone segment as a straight run or an arc; `raw` keeps its exact numbers until it is edited.
-function fromSeg(segment) {
+function fromSeg(segment, group = 1) {
     const { arc, v, n } = readSegment(segment);
     const extra = without(segment, 'line', 'arc');
     const raw = { [arc ? 'arc' : 'line']: [...v] };
@@ -104,7 +108,7 @@ function fromSeg(segment) {
         const gaps = a >= 360 ? n : Math.max(1, n - 1);
         return {
             ...shape, x, y, n, a, rev, r: turnOf(rev && a < 360 ? start + sweep : start),
-            d: radius ? tidy(gaps * 1000 / (radius * radians(a))) : 60,
+            d: radius ? tidy(gaps * 1000 / (radius * radians(a))) : fix(60 / group),
         };
     }
     const [x0, y0, x1, y1] = v;
@@ -112,7 +116,7 @@ function fromSeg(segment) {
     return {
         ...shape, x: (x0 + x1) / 2, y: (y0 + y1) / 2, n,
         r: fix(Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI),
-        d: length && n > 1 ? tidy((n - 1) * 1000 / length) : 60,
+        d: length && n > 1 ? tidy((n - 1) * 1000 / length) : fix(60 / group),
     };
 }
 
@@ -135,9 +139,9 @@ function move(o, x, y) {
     return { ...o, x: o.x + dx, y: o.y + dy, raw: { [key]: v } };
 }
 
-function change(o, key, value) {
+function change(o, key, value, group = 1) {
     if (key === 'x' || key === 'y') return move(o, key === 'x' ? value : o.x, key === 'y' ? value : o.y);
-    const next = { ...o, [key]: key === 'r' ? turnOf(value) : value };
+    const next = { ...o, [key]: key === 'r' ? turnOf(value) : key === 'd' ? fix(value / group) : value };
     delete next.raw;
     return next;
 }
@@ -153,12 +157,12 @@ function reverse(o) {
         const [x0, y0, x1, y1, n] = o.raw.line;
         raw = { line: [x1, y1, x0, y0, n] };
     }
-    return { ...fromSeg(raw), ...(o.extra && { extra: o.extra }), s: o.s };
+    return { ...fromSeg(raw), d: o.d, ...(o.extra && { extra: o.extra }), s: o.s };
 }
 
 // The number a field shows.
-function shown(o, key) {
-    if (key === 'd') return Number(o.d.toFixed(1));
+function shown(o, key, group = 1) {
+    if (key === 'd') return Number((o.d * group).toFixed(1));
     if (key === 'r') return turnOf(o.r);
     return round(o[key]);
 }
@@ -167,25 +171,29 @@ function shown(o, key) {
 function parseField(key, text) {
     const pattern = key === 'd' ? /^\d+(\.\d+)?$/ : /^-?\d+$/;
     const value = pattern.test(text) ? Number(text) : NaN;
-    const [lo, hi] = RANGES[key] || [];
+    const [lo, hi] = (key === 'd' ? [1, 1000] : RANGES[key]) || [];
     return value >= lo && value <= hi ? value : null;
 }
 
-function fieldsOf(o) {
+// What the UI calls the things it counts.
+const unitOf = (group) => (group > 1 ? 'pixels' : 'LEDs');
+
+function fieldsOf(o, group = 1) {
     const out = [['x', 'Centre X, mm'], ['y', 'Centre Y, mm']];
-    if (o.k === 'rect') out.push(['nx', 'LEDs across'], ['ny', 'LEDs up']);
+    const count = group > 1 ? 'Pixels' : 'LEDs';
+    if (o.k === 'rect') out.push(['nx', `${count} across`], ['ny', `${count} up`]);
     else if (o.k === 'matrix') out.push(['c', 'Columns'], ['q', 'Rows'], ['g', 'Row spacing, mm']);
-    else out.push(['n', 'LEDs']);
+    else out.push(['n', count]);
     out.push(['d', 'LEDs per metre'], ['r', 'Turn, degrees']);
     if (o.k === 'arc') out.push(['a', 'Arc, degrees']);
     return out;
 }
 
-function describe(o) {
+function describe(o, group = 1) {
     const { w, h } = dim(o);
     const size = o.k === 'line' ? `${round(w)} mm long`
         : o.k === 'arc' ? `${round(w)} mm in diameter` : `${round(w)} × ${round(h)} mm`;
-    return `${size}, ${(1000 / o.d).toFixed(1)} mm between LEDs`;
+    return `${size}, ${(1000 / o.d).toFixed(1)} mm between ${unitOf(group)}`;
 }
 
 // --- canvas interaction --------------------------------------------------------
@@ -263,11 +271,11 @@ function drag(mode, o, from, to, snap) {
 // --- documents -----------------------------------------------------------------
 
 // A shape as the designer creates it, centred on (x, y) snapped to 10 mm.
-function newShape(k, strip, at, like) {
-    const d = like ? Math.round(like.d) || 60 : 60;
+function newShape(k, strip, at, like, group = 1) {
+    const reel = like ? Math.round(like.d * group) || 60 : 60;
     const centre = (v) => clamp(round(v / 10) * 10, -4000, 4000);  // a view panned far away
     return {
-        s: strip, k, x: centre(at[0]), y: centre(at[1]), r: 0, d: clamp(d, 1, 1000), rev: false,
+        s: strip, k, x: centre(at[0]), y: centre(at[1]), r: 0, d: fix(clamp(reel, 1, 1000) / group), rev: false,
         ...DEFAULTS[k],
     };
 }
@@ -278,7 +286,7 @@ const encode = (o) => (o.raw ? ['s']
     : [CODES[o.k], fix(o.x), fix(o.y), fix(o.r), fix(o.d), o.rev ? 1 : 0, ...PARAMS[o.k].map((key) => o[key])]);
 
 // The shapes a strip's hints describe, or null unless they regenerate exactly its segments.
-function decode(hints, segs) {
+function decode(hints, segs, group) {
     if (!Array.isArray(hints) || !hints.length) return null;
     const shapes = [];
     let at = 0;
@@ -287,7 +295,7 @@ function decode(hints, segs) {
         let shape;
         if (hint[0] === 's') {
             if (at >= segs.length) return null;
-            shape = fromSeg(segs[at++]);
+            shape = fromSeg(segs[at++], group);
         } else {
             const k = Object.keys(CODES).find((key) => CODES[key] === hint[0]);
             if (!k) return null;
@@ -324,7 +332,8 @@ function fromDefinition(definition) {
             order: typeof strip.order === 'string' ? strip.order : 'GRB',
             color: s, extra: without(strip, 'pin', 'order', 'segs', 'designer'),
         });
-        const shapes = decode(strip.designer, strip.segs) || strip.segs.map(fromSeg);
+        const group = groupOf(definition);
+        const shapes = decode(strip.designer, strip.segs, group) || strip.segs.map((seg) => fromSeg(seg, group));
         for (const shape of shapes) doc.shapes.push({ ...shape, s });
     });
     return doc;
@@ -348,6 +357,22 @@ function layoutOf(doc, strips) {
     const filled = new Set(all.map(([x, y]) => [cell(x, x0, w), cell(y, y0, h)])
         .filter(([i, j]) => inner(i) && inner(j)).map(String));
     return filled.size >= 8 ? 'surface' : 'perimeter';  // of the 9 inner cells
+}
+
+// The document at `group` LEDs per pixel: the same pixel counts and LEDs per metre, so the shapes
+// change size. Null when one no longer fits.
+function regroup(doc, group) {
+    const from = groupOf(doc.extra);
+    if (group === from) return doc;
+    const shapes = doc.shapes.map((o) => {
+        const next = { ...o, d: fix(Math.round(o.d * from * 100) / 100 / group) };
+        delete next.raw;
+        return next;
+    });
+    if (!shapes.every(fits)) return null;
+    const extra = { ...doc.extra };
+    setOrOmit(extra, 'group', group, 1);
+    return { ...doc, extra, shapes };
 }
 
 // The firmware's JSON for a document. `hinted` is false when the hints had to be left out to fit.
@@ -396,14 +421,17 @@ function readBoard(board) {
     if (!pins.length || pins.length > 64 || !pins.every((p) => whole(p, 255))) return null;
     if (!whole(maxLeds, 100000) || !whole(maxStrips, 64) || !whole(maxBytes, 1e6)) return null;
     const known = BOARDS[board.name.replace(/_v\d+$/, '')];
+    // Absent from a lamp that cannot drive anything but WS2812 at 5 V.
+    const { types } = board;
+    const named = Array.isArray(types) && types.length <= 16 && types.every((t) => typeof t === 'string');
     return {
         name: board.name, label: known ? known.label : board.name.slice(0, 32), pins: [...pins],
-        maxLeds, maxStrips, maxBytes,
+        maxLeds, maxStrips, maxBytes, ...(named && types.length && { types: [...types] }),
     };
 }
 
 export {
     BOARDS, COLORS, NAMES, change, countOf, describe, dim, drag, fieldsOf, fits, fromDefinition, fromSeg,
-    handles, move, newShape, parseField, pick, points, problems, readBoard, reverse, segsOf, shapesOf, shown,
-    toDefinition, totalOf,
+    handles, move, newShape, parseField, pick, points, problems, readBoard, regroup, reverse, segsOf, shapesOf,
+    shown, toDefinition, totalOf, unitOf,
 };

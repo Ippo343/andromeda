@@ -1,10 +1,13 @@
 // The designer's wiring (#1144). Embedded in the lamp's page it talks to it over postMessage
 // (docs/subsystems/web-ui.md#designer-protocol); opened directly it keeps the drawing in this browser.
 
-import { ORDERS, newDefinition, parseImport, usable } from './custom-lamp-logic.js';
+import {
+    MAX_GROUP, ORDERS, VOLTS, groupOf, newDefinition, parseImport, setOrOmit, setType, sharedType, typeOf, usable,
+} from './custom-lamp-logic.js';
 import {
     BOARDS, COLORS, NAMES, change, countOf, describe, dim, drag, fieldsOf, fits, fromDefinition, handles, move,
-    newShape, parseField, pick, points, problems, readBoard, reverse, shapesOf, shown, toDefinition, totalOf,
+    newShape, parseField, pick, points, problems, readBoard, regroup, reverse, shapesOf, shown, toDefinition,
+    totalOf, unitOf,
 } from './designer-logic.js';
 
 const KEY = 'andromeda-designer';
@@ -30,6 +33,11 @@ let loaded = { pins: [], live: [] };  // the lamp's own strips, for highlight
 let parentOrigin = '*';
 
 const current = () => (doc && sel >= 0 ? doc.shapes[sel] : null);
+const group = () => groupOf(doc.extra);
+const one = () => (group() > 1 ? 'pixel' : 'LED');
+const extras = () => doc.strips.map((s) => s.extra);
+// With every strip deleted, what is left of the last one's type.
+const typed = () => (doc.strips.length ? extras() : [doc.spare ||= {}]);
 
 function post(message) {
     window.parent.postMessage({ andromeda: 1, ...message }, parentOrigin);
@@ -44,6 +52,13 @@ function record(before) {
     past.push(before);
     if (past.length > 100) past.shift();
     note = '';
+}
+
+// iOS keeps a field focused when a button is tapped: end its edit first, so that its pending
+// snapshot cannot undo what the button does.
+function leaveField({ target }) {
+    const field = document.activeElement;
+    if (field.matches('input') && !target.closest('label')?.contains(field)) field.blur();
 }
 
 function edit(apply) {
@@ -65,7 +80,8 @@ function clampSelection() {
 }
 
 function undo() {
-    if (!past.length || busy || gesture) return;
+    if (busy || gesture) return;
+    if (!past.length) return;
     doc = JSON.parse(past.pop());
     sel = -1;
     note = '';
@@ -253,6 +269,8 @@ function renderStrips(found) {
         options(orders, ORDERS.includes(order) ? ORDERS : [order, ...ORDERS]);
         orders.value = order;
         text(row.querySelector('.n'), String(countOf(doc, i)));
+        text(row.querySelector('.unit'), unitOf(group()));
+        row.querySelector('.count').title = `${group() > 1 ? 'Pixels' : 'LEDs'} on this strip`;
         row.querySelector('.remove').setAttribute('aria-label', `Delete strip on pin ${pin}`);
         text(row.querySelector('.error'), found.filter((p) => p.strip === i).map((p) => p.message).join(' '));
     });
@@ -280,17 +298,18 @@ function renderWiring() {
         row.dataset.pos = pos;
         row.style.setProperty('--c', COLORS[doc.strips[strip].color]);
         row.classList.toggle('on', list[pos] === sel);
-        row.querySelector('.grip').setAttribute('aria-label', `Move ${NAMES[o.k]}, LEDs ${from + 1} to ${from + n}`);
+        row.querySelector('.grip').setAttribute('aria-label',
+            `Move ${NAMES[o.k]}, ${unitOf(group())} ${from + 1} to ${from + n}`);
         const button = row.querySelector('.pick');
         button.setAttribute('aria-pressed', String(list[pos] === sel));
-        button.setAttribute('aria-label', `${NAMES[o.k]}, LEDs ${range}`);
+        button.setAttribute('aria-label', `${NAMES[o.k]}, ${unitOf(group())} ${range}`);
         const kind = row.querySelector('.kind');
         if (kind.dataset.k !== o.k) {
             kind.dataset.k = o.k;
             kind.replaceChildren($(`add-${o.k}`).querySelector('svg').cloneNode(true));
         }
         text(row.querySelector('.name'), NAMES[o.k]);
-        text(row.querySelector('.ledword'), 'LED ');
+        text(row.querySelector('.ledword'), `${group() > 1 ? 'Pixel' : 'LED'} `);
         text(row.querySelector('.nums'), range);
         from += n;
     });
@@ -299,16 +318,16 @@ function renderWiring() {
 function renderShape() {
     const o = current();
     text($('kind'), o ? NAMES[o.k] : 'No shape');
-    text($('pitch'), o ? describe(o) : 'Pick a shape, or add one.');
+    text($('pitch'), o ? describe(o, group()) : 'Pick a shape, or add one.');
     for (const id of ['reverse', 'duplicate', 'delete']) $(id).disabled = !o;
-    const fields = o ? fieldsOf(o) : [];
+    const fields = o ? fieldsOf(o, group()) : [];
     fill($('fields'), 'fieldRow', fields.length).forEach((row, i) => {
         const [key, label] = fields[i];
         const input = row.querySelector('input');
         input.dataset.key = key;
         input.inputMode = key === 'd' ? 'decimal' : 'numeric';
         text(row.querySelector('span'), label);
-        put(input, shown(o, key));
+        put(input, shown(o, key, group()));
     });
 }
 
@@ -318,11 +337,13 @@ function light() {
     lit = clamp(lit, 1, Math.max(1, count));
     $('lit').max = Math.max(1, count);
     $('lit').value = lit;
-    text($('litText'), count ? `LED ${lit} of ${count}` : 'No LEDs');
+    text($('litText'), count ? `${group() > 1 ? 'Pixel' : 'LED'} ${lit} of ${count}` : `No ${unitOf(group())}`);
     const index = count ? loaded.pins.indexOf(doc.strips[strip].pin) : -1;
     const known = loaded.live.includes(index);
     $('bulb').disabled = embedded && !known;
-    $('bulb').title = embedded ? (known ? 'Light one LED on the lamp' : 'Save first to light this strip') : 'Marks one LED';
+    $('bulb').title = embedded ? (known ? `Light one ${one()} on the lamp` : 'Save first to light this strip')
+        : `Marks one ${one()}`;
+    for (const id of ['bulb', 'lit']) $(id).setAttribute('aria-label', `Light one ${one()} on the lamp`);
     $('bulb').setAttribute('aria-pressed', String(lighting && (known || !embedded)));
     if (!embedded) return;
     const next = lighting && known && !busy ? { strip: index, first: lit - 1, count: 1 } : null;
@@ -331,13 +352,30 @@ function light() {
     post({ type: 'highlight', ...(next || { off: true }) });
 }
 
+function choices(select, values, value, label) {
+    options(select, values.includes(value) ? values : [...values, value]);
+    for (const el of select.options) text(el, label(el.value));
+    select.value = value;
+}
+
+const TYPE_LABELS = { 'WS2811-400': 'WS2811 400 kHz' };
+
+// The whole lamp's type, voltage and grouping; a lamp that sends no types has none of them.
+function renderLamp() {
+    $('lampType').hidden = !board.types;
+    if (!board.types) return;
+    choices($('type'), board.types, typeOf(typed()), (v) => TYPE_LABELS[v] || v);
+    choices($('volts'), VOLTS, doc.extra.volts ?? 5, (v) => `${v} V`);
+    put($('group'), group());
+}
+
 function render() {
     if (!doc) return;
     clampSelection();
     const found = problems(doc, board);
     const total = totalOf(doc);
     for (const id of ['total', 'total2']) {
-        text($(id), `${total} of ${board.maxLeds} LEDs`);
+        text($(id), `${total} of ${board.maxLeds} ${unitOf(group())}`);
         $(id).classList.toggle('over', total > board.maxLeds);
     }
     put($('name'), doc.name);
@@ -356,6 +394,7 @@ function render() {
     renderStrips(found);
     renderWiring();
     renderShape();
+    renderLamp();
     light();
     draw();
     if (!embedded) {
@@ -382,7 +421,10 @@ function bind(container, apply, show) {
     });
     container.addEventListener('focusout', (event) => {
         if (before === null) return;
-        if (!valid) doc = JSON.parse(before);
+        if (!valid) {
+            doc = JSON.parse(before);
+            note = '';  // what was wrong with it went with it
+        }
         record(before);
         before = null;
         event.target.removeAttribute('aria-invalid');
@@ -395,8 +437,8 @@ function applyShape(input) {
     const o = current();
     const value = o && parseField(input.dataset.key, input.value);
     if (value === null) return false;
-    if (value === shown(o, input.dataset.key)) return true;
-    const next = change(o, input.dataset.key, value);
+    if (value === shown(o, input.dataset.key, group())) return true;
+    const next = change(o, input.dataset.key, value, group());
     if (!fits(next)) return false;
     doc.shapes[sel] = next;
     touch(o.s);
@@ -406,6 +448,18 @@ function applyShape(input) {
 function applyName(input) {
     if (!/^[ -~]{1,24}$/.test(input.value)) return false;
     doc.name = input.value;
+    return true;
+}
+
+function applyGroup(input) {
+    const value = /^\d+$/.test(input.value) ? Number(input.value) : 0;
+    if (value < 1 || value > MAX_GROUP) return false;
+    const next = regroup(doc, value);
+    note = next ? '' : `Too large at ${value} LEDs per pixel`;
+    if (!next) return false;
+    const resized = next !== doc;
+    doc = next;
+    if (resized) fit(1);
     return true;
 }
 
@@ -422,7 +476,7 @@ function addShape(k, copy) {
     if (!doc.strips.length) return;
     edit(() => {
         const like = current() || shapesOf(doc, strip)[0];
-        const made = copy || newShape(k, strip, [view.x, -view.y], like);
+        const made = copy || newShape(k, strip, [view.x, -view.y], like, group());
         if (!fits(made)) return;
         doc.shapes.push(made);
         sel = doc.shapes.length - 1;
@@ -458,7 +512,7 @@ function addStrip() {
     if (pin === undefined || doc.strips.length >= board.maxStrips) return;
     edit(() => {
         const color = COLORS.findIndex((_, c) => !doc.strips.some((s) => s.color === c));
-        doc.strips.push({ pin, order: 'GRB', color: Math.max(0, color), extra: {} });
+        doc.strips.push({ pin, order: 'GRB', color: Math.max(0, color), extra: sharedType(typed()) });
         sel = -1;
         selectStrip(doc.strips.length - 1);
     });
@@ -466,6 +520,7 @@ function addStrip() {
 
 function removeStrip(index) {
     edit(() => {
+        if (doc.strips.length === 1) doc.spare = { ...sharedType(extras()) };
         doc.strips.splice(index, 1);
         doc.shapes = doc.shapes.filter((o) => o.s !== index).map((o) => (o.s > index ? { ...o, s: o.s - 1 } : o));
         if (strip >= index) strip = Math.max(0, strip - 1);
@@ -667,7 +722,7 @@ function wiringKey(event) {
 }
 
 function onKey(event) {
-    if (!doc || busy || gesture || event.target.closest('input, select, textarea')) return;
+    if (!doc || busy || gesture || $('discard').open || event.target.closest('input, select, textarea')) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         undo();
@@ -695,6 +750,26 @@ function onKey(event) {
 
 // --- the lamp's page --------------------------------------------------------
 
+// Back, on screen or the phone's. 'stay' tells the page not to close us. An in-page question, not
+// confirm(): browsers may suppress that in a cross-origin frame.
+function leave() {
+    const dialog = $('discard');
+    if (dialog.open) closeQuestion();
+    // While saving there is nothing to discard: the page finishes the save.
+    else if (busy || !doc || snapshot() === clean) {
+        post({ type: 'close' });
+        return;
+    } else if (dialog.showModal) dialog.showModal();
+    else dialog.open = true;
+    post({ type: 'stay' });
+}
+
+function closeQuestion() {
+    const dialog = $('discard');
+    if (dialog.close) dialog.close();
+    else dialog.open = false;
+}
+
 function onMessage(event) {
     if (event.source !== window.parent) return;
     const message = event.data;
@@ -715,6 +790,8 @@ function onMessage(event) {
             note = "The lamp's definition couldn't be read.";
             render();
         }
+    } else if (message.type === 'back') {
+        leave();
     } else if (message.type === 'result' && doc && busy) {
         busy = false;
         if (message.ok === true) {
@@ -790,6 +867,7 @@ function init() {
     on('canvas', 'pointermove', moveTo);
     on('canvas', 'pointerup', up);
     on('canvas', 'pointercancel', up);
+    document.addEventListener('click', leaveField, true);
     on('undo', 'click', undo);
     on('reverse', 'click', () => edit(() => {
         touch(current().s);
@@ -825,9 +903,12 @@ function init() {
         selectShape(wired()[Number(row.dataset.pos)]);
         render();
     });
-    bind($('fields'), applyShape, (input) => (current() ? shown(current(), input.dataset.key) : ''));
+    bind($('fields'), applyShape, (input) => (current() ? shown(current(), input.dataset.key, group()) : ''));
     bind($('name'), applyName, () => doc.name);
     bind($('mA'), applySupply, () => doc.mA);
+    bind($('group'), applyGroup, group);
+    on('type', 'change', () => edit(() => setType(typed(), $('type').value)));
+    on('volts', 'change', () => edit(() => setOrOmit(doc.extra, 'volts', Number($('volts').value), 5)));
     on('lit', 'input', () => {
         lit = Number($('lit').value);
         lighting = true;
@@ -856,9 +937,10 @@ function init() {
     });
     on('export', 'click', exportFile);
     on('save', 'click', save);
-    on('back', 'click', () => {
-        // The lamp's page keeps only what was saved.
-        if (doc && snapshot() !== clean && !window.confirm('Discard the changes?')) return;
+    on('back', 'click', leave);
+    on('keep', 'click', closeQuestion);
+    on('drop', 'click', () => {
+        closeQuestion();
         post({ type: 'close' });
     });
     document.addEventListener('paste', (e) => {

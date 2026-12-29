@@ -15,11 +15,14 @@ h1, h2 { margin: 0; font-size: 16px; }
 .grow { flex-grow: 1; }
 .over { color: #ff8a80; }
 .icon { width: 44px; height: 44px; }
+dialog { border: 1px solid #444; border-radius: 14px; background: #1b1b1b; color: inherit; text-align: center; }
+dialog::backdrop { background: #000a; }
+dialog button { margin: 0 12px; }
 .tool { width: 44px; height: 44px; border: 1px solid #333; background: #1b1b1b; }
 .tool[aria-pressed="true"], #bulb[aria-pressed="true"] { border-color: #8fcbff; color: #8fcbff; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #2b2b2b; }
-.logo { font-family: 'Cinzel Decorative', serif; font-weight: 700; font-size: 30px; line-height: 1; color: #8fcbff; }
+.logo { color: #8fcbff; }
 #name { background: transparent; border: 1px solid transparent; border-bottom-color: #3a3a3a; font-weight: 600; font-size: 16px;
     height: 44px; width: 200px; min-width: 0; padding: 0 6px; }
 #connected { display: flex; align-items: center; white-space: pre; }
@@ -83,6 +86,12 @@ aside section { display: flex; flex-direction: column; gap: 8px; }
 .field input { color: #f4f4f4; }
 .supply { border-top: 1px solid #2b2b2b; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .supply input { width: 100px !important; flex-shrink: 0; }
+/* The type has its own row: "WS2811 400 kHz" does not fit beside the other two. */
+#lampType { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 10px; }
+#lampType label:first-child { grid-column: 1 / -1; }
+#lampType span { white-space: nowrap; }
+#group { width: 92px !important; }
+#lampType select { background: #1b1b1b; }
 
 @media (min-width: 860px) {
     body { height: 100vh; height: 100dvh; }
@@ -113,7 +122,7 @@ aside section { display: flex; flex-direction: column; gap: 8px; }
     .wiring-section { order: 1; }
     .shape-section { order: 2; border: 0; padding-top: 0; }
     .strips-section { order: 3; border-top: 1px solid #2b2b2b; padding-top: 12px; }
-    .supply { order: 4; }
+    .supply, #lampType { order: 4; }
     #total2 { display: inline; margin-right: 6px; }
     #fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
     .field input { padding: 0 8px; }

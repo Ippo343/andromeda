@@ -4,14 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Andromeda lamp designer</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&display=swap">
 <link rel="stylesheet" href="designer.css">
 </head>
 <body>
 <header>
   <button type="button" id="back" class="icon" aria-label="Back to the lamp" title="Back to the lamp" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <div class="logo" aria-hidden="true">A</div>
+  <svg class="logo" aria-hidden="true" width="31" height="30" viewBox="0 0 993 975" fill="currentColor"><path d="M993 942Q884 997 772 960Q653 922 567 798Q521 732 488 645L456 560H220L167 686Q162 699 162 707Q162 715 166 724Q169 734 180 742Q192 749 206 749H214V759H0V749H9Q32 749 54 736Q77 722 92 695L315 186Q276 98 232 65Q195 37 162 37Q128 37 99 47L97 37Q169 0 235 0Q317 0 382 64Q446 127 495 246L640 604Q722 807 808 883Q843 914 880 926Q917 938 942 938Q968 938 992 932ZM237 517H441L371 332Q366 318 357 294Q348 269 345 259Z"/></svg>
   <input id="name" aria-label="Lamp name" maxlength="24" autocomplete="off" spellcheck="false">
   <div id="connected" class="dim" hidden><span class="led-dot" aria-hidden="true"></span><span id="boardName"></span> connected</div>
   <label id="boardLabel" class="dim" hidden>Board <select id="board" aria-label="Board"></select></label>
@@ -84,8 +82,19 @@
     <div id="pitch" class="dim small"></div>
   </section>
   <label class="supply">Power supply limit, mA<input type="number" id="mA" min="100" max="10000" step="100" inputmode="numeric"></label>
+  <div id="lampType">
+    <label class="field"><span>LED type</span><select id="type"></select></label>
+    <label class="field"><span>Supply</span><select id="volts"></select></label>
+    <label class="field"><span>LEDs per pixel</span><input type="number" id="group" min="1" max="32" inputmode="numeric"></label>
+  </div>
 </aside>
 </div>
+
+<dialog id="discard" aria-labelledby="discardText">
+  <p id="discardText">Discard the changes?</p>
+  <button type="button" id="keep" class="icon" aria-label="Keep editing" title="Keep editing" autofocus><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
+  <button type="button" id="drop" class="icon" aria-label="Discard the changes" title="Discard the changes"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></svg></button>
+</dialog>
 
 <template id="stripRow">
   <div class="strip">
